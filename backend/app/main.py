@@ -1,4 +1,5 @@
-
+from fastapi import FastAPI, HTTPException
+from app.database.connection import check_database_connection
 from fastapi import FastAPI
 
 app = FastAPI(
@@ -19,3 +20,19 @@ def health_check():
     return {
         "status": "healthy"
     }
+
+@app.get("/health/database")
+def database_health():
+    try:
+        check_database_connection()
+
+        return {
+            "status": "success",
+            "message": "MongoDB Atlas connected successfully!"
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed. Check your MongoDB configuration."
+        )

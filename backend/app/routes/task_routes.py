@@ -5,7 +5,7 @@ from bson import ObjectId
 from fastapi import APIRouter, HTTPException
 
 from app.database.connection import db
-from app.models.task import TaskCreate
+from app.models.task import TaskCreate, TaskUpdate
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -68,7 +68,7 @@ def get_project_tasks(project_id: str):
 
 
 @router.put("/{task_id}")
-def update_task(task_id: str, task: TaskCreate):
+def update_task(task_id: str, task: TaskUpdate):
     try:
         if not ObjectId.is_valid(task_id):
             raise HTTPException(
@@ -76,35 +76,61 @@ def update_task(task_id: str, task: TaskCreate):
                 detail="Invalid task ID"
             )
 
-        if not ObjectId.is_valid(task.project_id):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid project ID"
-            )
-
-        # Verify that the project exists
-        project = db.projects.find_one(
-            {"_id": ObjectId(task.project_id)}
+        # Find the existing task
+        existing_task = db.tasks.find_one(
+            {"_id": ObjectId(task_id)}
         )
 
-        if not project:
-            raise HTTPException(
-                status_code=404,
-                detail="Project not found"
-            )
-
-        task_data = task.model_dump(mode="json")
-
-        result = db.tasks.update_one(
-            {"_id": ObjectId(task_id)},
-            {"$set": task_data}
-        )
-
-        if result.matched_count == 0:
+        if not existing_task:
             raise HTTPException(
                 status_code=404,
                 detail="Task not found"
             )
+
+        # Get only the fields supplied by the user
+        task_data = task.model_dump(
+            mode="json",
+            exclude_unset=True
+        )
+
+        if not task_data:
+            raise HTTPException(
+                status_code=400,
+                detail="No fields provided for update"
+            )
+
+        # Validate project if project_id is being updated
+        if "project_id" in task_data:
+            if not task_data["project_id"] or not ObjectId.is_valid(task_data["project_id"]):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid project ID"
+                )
+
+            project = db.projects.find_one(
+                {"_id": ObjectId(task_data["project_id"])}
+            )
+
+            if not project:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Project not found"
+                )
+
+        # Validate dates using existing and updated values
+        merged_data = {**existing_task, **task_data}
+
+        if merged_data["due_date"] < merged_data["start_date"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Due date cannot be before start date"
+            )
+
+        # Apply only the supplied changes
+        db.tasks.update_one(
+            {"_id": ObjectId(task_id)},
+            {"$set": task_data}
+        )
 
         return {
             "status": "success",

@@ -3,6 +3,8 @@ from app.database.connection import check_database_connection
 from fastapi import FastAPI
 from app.routes.project_routes import router as project_router
 from app.routes.task_routes import router as task_router
+from app.routes.requirement_routes import router as requirement_router
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
     title="AI-Based Intelligent Software Project Management System",
@@ -10,8 +12,17 @@ app = FastAPI(
     version="1.0.0"
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(project_router)
 app.include_router(task_router)
+app.include_router(requirement_router)
 
 @app.get("/")
 def home():

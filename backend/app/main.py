@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from app.routes.project_routes import router as project_router
 from app.routes.task_routes import router as task_router
 from app.routes.requirement_routes import router as requirement_router
+from app.routes.risk_routes import router as risk_router
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
@@ -23,6 +24,7 @@ app.add_middleware(
 app.include_router(project_router)
 app.include_router(task_router)
 app.include_router(requirement_router)
+app.include_router(risk_router)
 
 @app.get("/")
 def home():

@@ -5,6 +5,7 @@ import {
   FolderKanban,
   CheckSquare,
   BrainCircuit,
+  ShieldAlert,
   Settings,
   Bell,
   Plus,
@@ -19,6 +20,8 @@ import { getProjects,
   createTask,
   updateTask,
   deleteTask, } from "./services/api";
+import RequirementAnalysis from "./components/RequirementAnalysis";
+import RiskAnalysis from "./components/RiskAnalysis";
 
 function App() {
   const [projects, setProjects] = useState([]);
@@ -46,11 +49,56 @@ function App() {
   due_date: "",
   estimated_hours: "",
 });
+  const [activePage, setActivePage] = useState("Dashboard");
+  const [projectProgress, setProjectProgress] = useState({});
+
+  const updateProjectProgress = (projectId, projectTasks) => {
+  const totalTasks = projectTasks.length;
+
+  const completedTasks = projectTasks.filter(
+    (task) => task.status === "Completed"
+  ).length;
+
+  const percentage =
+    totalTasks === 0
+      ? 0
+      : Math.round((completedTasks / totalTasks) * 100);
+
+  setProjectProgress((previous) => ({
+    ...previous,
+    [projectId]: {
+      totalTasks,
+      completedTasks,
+      percentage,
+    },
+  }));
+};
+
   useEffect(() => {
     async function loadProjects() {
       try {
         const response = await getProjects();
-        setProjects(response.data.projects);
+
+const loadedProjects = response.data.projects;
+setProjects(loadedProjects);
+
+await Promise.all(
+  loadedProjects.map(async (project) => {
+    try {
+      const taskResponse = await getProjectTasks(project._id);
+
+      const projectTasks =
+        taskResponse.data.tasks ?? taskResponse.data;
+
+      updateProjectProgress(project._id, projectTasks);
+    } catch (err) {
+      console.error(
+        `Could not load tasks for ${project.name}`,
+        err
+      );
+    }
+  })
+);
       } catch (err) {
         setError("Could not load projects. Please check the backend.");
       } finally {
@@ -97,7 +145,9 @@ function App() {
 
     try{
       const response = await getProjectTasks(project._id);
-      setTasks(response.data.tasks ?? response.data);
+      const projectTasks = response.data.tasks ?? response.data;
+      setTasks(projectTasks);
+      updateProjectProgress(project._id,projectTasks);
     } catch(err){
       console.log("Error loading tasks : ",err);
       alert("Could not load project tasks");
@@ -121,7 +171,11 @@ const handleTaskSubmit = async (e) => {
     await createTask(payload);
 
     const response = await getProjectTasks(selectedProject._id);
-    setTasks(response.data.tasks ?? response.data);
+
+    const projectTasks = response.data.tasks ?? response.data;
+
+    setTasks(projectTasks);
+    updateProjectProgress(selectedProject._id, projectTasks);
 
     setShowTaskForm(false);
     setTaskData({
@@ -147,7 +201,11 @@ const handleTaskStatusChange = async (taskId, newStatus) => {
     await updateTask(taskId, { status: newStatus });
 
     const response = await getProjectTasks(selectedProject._id);
-    setTasks(response.data.tasks ?? response.data);
+
+    const projectTasks = response.data.tasks ?? response.data;
+
+    setTasks(projectTasks);
+    updateProjectProgress(selectedProject._id, projectTasks);
   } catch (err) {
     alert(err.response?.data?.detail || "Failed to update task.");
   }
@@ -161,9 +219,15 @@ const handleDeleteTask = async (taskId) => {
   try {
     await deleteTask(taskId);
 
-    setTasks((currentTasks) =>
-      currentTasks.filter((task) => task._id !== taskId)
-    );
+    setTasks((currentTasks) => {
+  const updatedTasks = currentTasks.filter(
+    (task) => task._id !== taskId
+  );
+
+  updateProjectProgress(selectedProject._id, updatedTasks);
+
+  return updatedTasks;
+});
   } catch (err) {
     alert(err.response?.data?.detail || "Failed to delete task.");
   }
@@ -173,9 +237,8 @@ const handleDeleteTask = async (taskId) => {
 
   const menuItems = [
     { name: "Dashboard", icon: LayoutDashboard },
-    { name: "Projects", icon: FolderKanban },
-    { name: "Tasks", icon: CheckSquare },
     { name: "Requirement Analysis", icon: BrainCircuit },
+    { name: "Risk Analysis", icon: ShieldAlert },
   ];
 
   return (
@@ -192,8 +255,10 @@ const handleDeleteTask = async (taskId) => {
             return (
               <div
                 key={item.name}
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm ${
-                  index === 0
+                type="button"
+                onClick={(() => setActivePage(item.name))}
+                className={`w-full text-left flex items-center gap-3 px-4 py-3 rounded-lg text-sm ${
+                  activePage === item.name
                     ? "bg-blue-600 text-white"
                     : "text-slate-400 hover:bg-slate-800"
                 }`}
@@ -214,7 +279,7 @@ const handleDeleteTask = async (taskId) => {
       <main className="flex-1 p-6 md:p-9">
         <header className="flex justify-between items-center mb-9">
           <div>
-            <h2 className="text-2xl font-bold">Dashboard</h2>
+            <h2 className="text-2xl font-bold">{activePage}</h2>
             <p className="text-sm text-slate-500 mt-1">
               Monitor your software projects in one place.
             </p>
@@ -223,6 +288,13 @@ const handleDeleteTask = async (taskId) => {
             <Bell size={19} />
           </button>
         </header>
+
+        {activePage === "Requirement Analysis" ? (
+          <RequirementAnalysis/>
+        ) : activePage === "Risk Analysis" ? (
+          <RiskAnalysis/>
+        ) : (
+          <>
 
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
           {[
@@ -372,6 +444,7 @@ const handleDeleteTask = async (taskId) => {
                       <th className="py-3">Status</th>
                       <th className="py-3">Start Date</th>
                       <th className="py-3">Deadline</th>
+                      <th className="py-3">Progress</th>
                       <th className="py-3">Actions</th>
                     </tr>
                   </thead>
@@ -382,6 +455,35 @@ const handleDeleteTask = async (taskId) => {
                         <td className="py-4">{project.status}</td>
                         <td className="py-4">{project.start_date}</td>
                         <td className="py-4">{project.end_date}</td>
+                        <td className="py-4 min-w-[160px]">
+  {(() => {
+    const progress = projectProgress[project._id] || {
+      totalTasks: 0,
+      completedTasks: 0,
+      percentage: 0,
+    };
+
+    return (
+      <div>
+        <div className="flex justify-between text-xs mb-1">
+          <span className="text-slate-500">
+            {progress.completedTasks}/{progress.totalTasks} tasks
+          </span>
+          <span className="font-semibold">
+            {progress.percentage}%
+          </span>
+        </div>
+
+        <div className="w-full bg-slate-200 rounded-full h-2">
+          <div
+            className="bg-green-500 h-2 rounded-full transition-all"
+            style={{ width: `${progress.percentage}%` }}
+          />
+        </div>
+      </div>
+    );
+  })()}
+</td>
                         <td className="py-4">
                            <button
                              onClick={() => handleOpenTasks(project)}
@@ -588,6 +690,9 @@ const handleDeleteTask = async (taskId) => {
     </div>
   </section>
 )}
+
+  </>
+        )}
 
       </main>
     </div>

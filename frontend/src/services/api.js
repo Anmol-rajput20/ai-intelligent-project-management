@@ -31,4 +31,9 @@ export const updateTask = (taskId, taskData) =>
 export const deleteTask = (taskId) =>
   API.delete(`/tasks/${taskId}`);
 
+export const analyzeRequirements = (requirements) =>
+  API.post("/requirements/analyze", { requirements });
+
+export const getAllProjectRisks = () => API.get("/risk/all");
+
 export default API;

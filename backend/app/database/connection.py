@@ -34,3 +34,37 @@ def check_database_connection():
 
     client.admin.command("ping")
     return True
+
+
+def initialize_collections():
+    """Create application collections and useful indexes."""
+
+    if db is None:
+        raise RuntimeError("MongoDB database is not configured")
+
+    collections = [
+        "users",
+        "projects",
+        "tasks",
+        "requirements",
+        "change_requests",
+        "risk_predictions"
+    ]
+
+    existing = db.list_collection_names()
+
+    for collection in collections:
+        if collection not in existing:
+            db.create_collection(collection)
+
+    # Prevent duplicate accounts
+    db.users.create_index("email", unique=True)
+
+    # Improve project-related queries
+    db.projects.create_index("owner_id")
+    db.tasks.create_index("project_id")
+    db.requirements.create_index("project_id")
+    db.change_requests.create_index("project_id")
+    db.risk_predictions.create_index("project_id")
+
+    return True

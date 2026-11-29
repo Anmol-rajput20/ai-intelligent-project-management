@@ -1,12 +1,15 @@
 from fastapi import FastAPI, HTTPException
 from app.database.connection import check_database_connection
 from fastapi import FastAPI
+from app.routes.project_routes import router as project_router
 
 app = FastAPI(
     title="AI-Based Intelligent Software Project Management System",
     description="An intelligent platform for software project management, requirement analysis, and risk prediction.",
     version="1.0.0"
 )
+
+app.include_router(project_router)
 
 @app.get("/")
 def home():

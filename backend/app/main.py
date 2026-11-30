@@ -1,11 +1,13 @@
+
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
 from app.database.connection import check_database_connection
-from fastapi import FastAPI
 from app.routes.project_routes import router as project_router
 from app.routes.task_routes import router as task_router
 from app.routes.requirement_routes import router as requirement_router
 from app.routes.risk_routes import router as risk_router
-from fastapi.middleware.cors import CORSMiddleware
+from app.routes.auth_routes import router as auth_router
 
 app = FastAPI(
     title="AI-Based Intelligent Software Project Management System",
@@ -21,10 +23,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Register API routers
+app.include_router(auth_router)
 app.include_router(project_router)
 app.include_router(task_router)
 app.include_router(requirement_router)
 app.include_router(risk_router)
+
 
 @app.get("/")
 def home():
@@ -33,11 +38,13 @@ def home():
         "status": "success"
     }
 
+
 @app.get("/health")
 def health_check():
     return {
         "status": "healthy"
     }
+
 
 @app.get("/health/database")
 def database_health():

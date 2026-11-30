@@ -1,5 +1,6 @@
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from app.dependencies.auth import get_current_user
 
 from app.models.requirement import RequirementAnalysisRequest
 from app.services.requirement_analyzer import (
@@ -15,7 +16,8 @@ router = APIRouter(
 
 @router.post("/analyze")
 def analyze_requirement_endpoint(
-    request: RequirementAnalysisRequest
+    request: RequirementAnalysisRequest,
+    current_user=Depends(get_current_user)
 ):
     try:
         results = analyze_requirements(request.requirements)

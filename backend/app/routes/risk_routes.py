@@ -1,6 +1,7 @@
 
 from bson import ObjectId
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from app.dependencies.auth import get_current_user
 
 from app.database.connection import db
 from app.services.risk_analyzer import analyze_project_risk
@@ -9,7 +10,9 @@ router = APIRouter(prefix="/risk", tags=["Risk Analysis"])
 
 
 @router.get("/project/{project_id}")
-def get_project_risk(project_id: str):
+def get_project_risk(
+    project_id: str,
+    current_user=Depends(get_current_user)):
     try:
         if not ObjectId.is_valid(project_id):
             raise HTTPException(
@@ -48,7 +51,9 @@ def get_project_risk(project_id: str):
 
 
 @router.get("/all")
-def get_all_project_risks():
+def get_all_project_risks(
+    current_user=Depends(get_current_user)
+):
     try:
         projects = list(db.projects.find())
 

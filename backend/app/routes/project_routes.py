@@ -1,17 +1,23 @@
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from datetime import datetime, timezone
 from bson import ObjectId
 
 from app.database.connection import db
 from app.models.project import ProjectCreate
-from bson import ObjectId
+from app.models.user import UserRole
+from app.dependencies.auth import get_current_user, require_roles
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
 
 @router.post("/")
-def create_project(project: ProjectCreate):
+def create_project(
+    project: ProjectCreate,
+    current_user=Depends(
+        require_roles(UserRole.ADMIN, UserRole.PROJECT_MANAGER)
+    )
+):
     try:
         project_data = project.model_dump(mode="json")
         project_data["created_at"] = datetime.now(timezone.utc)
@@ -32,7 +38,9 @@ def create_project(project: ProjectCreate):
 
 
 @router.get("/")
-def get_projects():
+def get_projects(
+    current_user=Depends(get_current_user)
+):
     try:
         projects = list(db.projects.find())
 
@@ -55,7 +63,10 @@ def get_projects():
 
 
 @router.put("/{project_id}")
-def update_project(project_id: str, project: ProjectCreate):
+def update_project(project_id: str, project: ProjectCreate,
+                   current_user=Depends(
+                       require_roles(UserRole.ADMIN,UserRole.PROJECT_MANAGER)
+                   )):
     try:
         if not ObjectId.is_valid(project_id):
             raise HTTPException(status_code=400, detail="Invalid project ID")
@@ -82,7 +93,11 @@ def update_project(project_id: str, project: ProjectCreate):
 
 
 @router.delete("/{project_id}")
-def delete_project(project_id: str):
+def delete_project(
+    project_id: str,
+    current_user=Depends(
+        require_roles(UserRole.ADMIN)
+    )):
     try:
         if not ObjectId.is_valid(project_id):
             raise HTTPException(status_code=400, detail="Invalid project ID")

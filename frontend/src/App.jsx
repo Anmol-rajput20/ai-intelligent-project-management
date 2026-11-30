@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   ListTodo,
   TrendingUp,
+  LogOut,
 } from "lucide-react";
 import { getProjects,
   createProject,
@@ -22,8 +23,45 @@ import { getProjects,
   deleteTask, } from "./services/api";
 import RequirementAnalysis from "./components/RequirementAnalysis";
 import RiskAnalysis from "./components/RiskAnalysis";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import { getCurrentUser } from "./services/api";
 
 function App() {
+  const [currentUser, setCurrentUser] = useState(null);
+const [authPage, setAuthPage] = useState("checking");
+
+useEffect(() => {
+  const token = localStorage.getItem("access_token");
+
+  if (!token) {
+    setAuthPage("login");
+    return;
+  }
+
+  getCurrentUser()
+    .then((response) => {
+      setCurrentUser(response.data);
+      setAuthPage("dashboard");
+    })
+    .catch(() => {
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("user");
+      setAuthPage("login");
+    });
+}, []);
+
+const handleLogin = (user) => {
+  setCurrentUser(user);
+  setAuthPage("dashboard");
+};
+
+const handleLogout = () => {
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("user");
+  setCurrentUser(null);
+  setAuthPage("login");
+};
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -75,6 +113,7 @@ function App() {
 };
 
   useEffect(() => {
+    if(authPage !== "dashboard") return;
     async function loadProjects() {
       try {
         const response = await getProjects();
@@ -107,7 +146,7 @@ await Promise.all(
     }
 
     loadProjects();
-  }, []);
+  }, [authPage]);
 
   const handleProjectSubmit = async (e) => {
     e.preventDefault();
@@ -241,6 +280,31 @@ const handleDeleteTask = async (taskId) => {
     { name: "Risk Analysis", icon: ShieldAlert },
   ];
 
+  if (authPage === "checking") {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-100">
+      <p className="text-slate-600">Loading ProjectIQ...</p>
+    </div>
+  );
+}
+
+if (authPage === "login") {
+  return (
+    <Login
+      onLogin={handleLogin}
+      onSwitchToRegister={() => setAuthPage("register")}
+    />
+  );
+}
+
+if (authPage === "register") {
+  return (
+    <Register
+      onSwitchToLogin={() => setAuthPage("login")}
+    />
+  );
+}
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 flex">
       <aside className="w-64 bg-slate-950 text-white p-6 hidden md:block">
@@ -270,10 +334,23 @@ const handleDeleteTask = async (taskId) => {
           })}
         </nav>
 
-        <div className="mt-16 text-sm text-slate-500 flex items-center gap-3">
-          <Settings size={18} />
-          Settings
-        </div>
+<div className="mt-12 border-t border-slate-800 pt-5">
+  <p className="text-sm font-semibold text-white">
+    {currentUser?.name}
+  </p>
+
+  <p className="text-xs text-slate-400 mt-1">
+    {currentUser?.role}
+  </p>
+
+  <button
+    onClick={handleLogout}
+    className="mt-5 w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm text-red-400 hover:bg-slate-800"
+  >
+    <LogOut size={18} />
+    Logout
+  </button>
+</div>
       </aside>
 
       <main className="flex-1 p-6 md:p-9">

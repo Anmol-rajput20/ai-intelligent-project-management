@@ -2,16 +2,22 @@
 from datetime import datetime, timezone
 
 from bson import ObjectId
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 
 from app.database.connection import db
 from app.models.task import TaskCreate, TaskUpdate
+from app.models.user import UserRole
+from app.dependencies.auth import get_current_user, require_roles
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
 
 @router.post("/")
-def create_task(task: TaskCreate):
+def create_task(
+    task: TaskCreate,
+    current_user=Depends(
+        require_roles(UserRole.ADMIN, UserRole.PROJECT_MANAGER)
+    )):
     try:
         if not ObjectId.is_valid(task.project_id):
             raise HTTPException(status_code=400, detail="Invalid project ID")
@@ -42,7 +48,9 @@ def create_task(task: TaskCreate):
 
 
 @router.get("/project/{project_id}")
-def get_project_tasks(project_id: str):
+def get_project_tasks(
+    project_id: str,
+    current_user=Depends(get_current_user)):
     try:
         if not ObjectId.is_valid(project_id):
             raise HTTPException(status_code=400, detail="Invalid project ID")
@@ -68,7 +76,7 @@ def get_project_tasks(project_id: str):
 
 
 @router.put("/{task_id}")
-def update_task(task_id: str, task: TaskUpdate):
+def update_task(task_id: str, task: TaskUpdate,current_user=Depends(get_current_user)):
     try:
         if not ObjectId.is_valid(task_id):
             raise HTTPException(
@@ -147,7 +155,11 @@ def update_task(task_id: str, task: TaskUpdate):
 
 
 @router.delete("/{task_id}")
-def delete_task(task_id: str):
+def delete_task(
+    task_id: str,
+    current_user=Depends(
+        require_roles(UserRole.ADMIN,UserRole.PROJECT_MANAGER)
+    )):
     try:
         if not ObjectId.is_valid(task_id):
             raise HTTPException(
